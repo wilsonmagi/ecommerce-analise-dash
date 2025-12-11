@@ -1,0 +1,148 @@
+import pandas as pd
+import plotly.express as px
+from dash import Dash, dcc, html
+
+# ---------------------------------------------------
+# Leitura do arquivo
+# ---------------------------------------------------
+# Certifique-se de que o arquivo ecommerce_estatistica.csv
+# está na mesma pasta que este app.py
+df = pd.read_csv("ecommerce_estatistica.csv")
+
+# ---------------------------------------------------
+# FIGURAS (gráficos do módulo anterior)
+# ---------------------------------------------------
+
+# 1) Histograma de Preço
+fig_hist_preco = px.histogram(
+    df,
+    x="Preço",
+    nbins=30,
+    title="Distribuição de Preços dos Produtos"
+)
+fig_hist_preco.update_layout(
+    xaxis_title="Preço",
+    yaxis_title="Frequência"
+)
+
+# 2) Gráfico de dispersão: Preço x Número de Avaliações
+fig_scatter_preco_aval = px.scatter(
+    df,
+    x="Preço",
+    y="N_Avaliações",
+    title="Relação entre Preço e Número de Avaliações"
+)
+fig_scatter_preco_aval.update_layout(
+    xaxis_title="Preço",
+    yaxis_title="Número de Avaliações"
+)
+
+# 3) Mapa de calor de correlação (heatmap)
+cols_corr = ["Preço", "N_Avaliações", "Nota", "Desconto", "Qtd_Vendidos"]
+corr = df[cols_corr].corr()
+
+fig_heatmap = px.imshow(
+    corr,
+    text_auto=True,
+    title="Matriz de Correlação - Variáveis Numéricas"
+)
+
+# 4) Gráfico de barras: preço médio por temporada
+df_bar = df.groupby("Temporada", as_index=False)["Preço"].mean()
+
+fig_bar_temporada = px.bar(
+    df_bar,
+    x="Temporada",
+    y="Preço",
+    title="Preço Médio por Temporada"
+)
+fig_bar_temporada.update_layout(
+    xaxis_title="Temporada",
+    yaxis_title="Preço Médio"
+)
+
+# 5) Gráfico de pizza: distribuição por gênero
+df_pie = df["Gênero"].value_counts().reset_index()
+df_pie.columns = ["Gênero", "Quantidade"]
+
+fig_pie_genero = px.pie(
+    df_pie,
+    names="Gênero",
+    values="Quantidade",
+    title="Distribuição de Produtos por Gênero"
+)
+
+# 6) Gráfico de densidade: Preço x Quantidade Vendida
+fig_density = px.density_heatmap(
+    df,
+    x="Preço",
+    y="Qtd_Vendidos",
+    nbinsx=30,
+    nbinsy=30,
+    title="Mapa de Densidade - Preço x Quantidade Vendida"
+)
+fig_density.update_layout(
+    xaxis_title="Preço",
+    yaxis_title="Quantidade Vendida"
+)
+
+# 7) Gráfico de Regressão: Preço_MinMax x Qtd_Vendidos_Cod
+# (usa trendline OLS – regressão linear)
+fig_reg = px.scatter(
+    df,
+    x="Preço_MinMax",
+    y="Qtd_Vendidos_Cod",
+    trendline="ols",
+    title="Relação entre Preço (MinMax) e Quantidade Vendida (Cod) - Regressão Linear"
+)
+fig_reg.update_layout(
+    xaxis_title="Preço (normalizado - MinMax)",
+    yaxis_title="Qtd Vendida (codificada)"
+)
+
+# ---------------------------------------------------
+# APLICAÇÃO DASH
+# ---------------------------------------------------
+
+app = Dash(__name__)
+
+app.layout = html.Div(
+    children=[
+        html.H1(
+            "Dashboard - Análise de Ecommerce",
+            style={"textAlign": "center"}
+        ),
+        html.P(
+            "Visualização interativa dos principais gráficos gerados a partir do dataset ecommerce_estatistica.csv",
+            style={"textAlign": "center"}
+        ),
+        dcc.Tabs(
+            [
+                dcc.Tab(label="Histograma de Preço", children=[
+                    dcc.Graph(figure=fig_hist_preco)
+                ]),
+                dcc.Tab(label="Dispersão Preço x Avaliações", children=[
+                    dcc.Graph(figure=fig_scatter_preco_aval)
+                ]),
+                dcc.Tab(label="Mapa de Calor (Correlação)", children=[
+                    dcc.Graph(figure=fig_heatmap)
+                ]),
+                dcc.Tab(label="Barras - Preço por Temporada", children=[
+                    dcc.Graph(figure=fig_bar_temporada)
+                ]),
+                dcc.Tab(label="Pizza - Distribuição por Gênero", children=[
+                    dcc.Graph(figure=fig_pie_genero)
+                ]),
+                dcc.Tab(label="Densidade - Preço x Qtd Vendida", children=[
+                    dcc.Graph(figure=fig_density)
+                ]),
+                dcc.Tab(label="Regressão Linear", children=[
+                    dcc.Graph(figure=fig_reg)
+                ]),
+            ]
+        )
+    ]
+)
+
+if __name__ == "__main__":
+    app.run_server(debug=True)
